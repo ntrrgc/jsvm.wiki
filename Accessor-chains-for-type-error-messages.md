@@ -24,7 +24,7 @@ These get extra helpful when inferring the failing accesses from the stack trace
 It may be helpful to point some aspects of accessor chains:
 
 * They are present in every `JSObject` and they are present in every `JSValue` that has not been created by the user (e.g. with `JSValue.aString()`).
-* They involve only one additional object creation per emission of `JSValue`. No strings are copied; instead the strings used to access properties are left to live a bit longer. All the algorithms involved in their manipulation until the time an error is thrown revolve around simple O(1) pointer assignments.
+* They involve only one additional object creation per emission of `JSValue`. No strings are copied; instead the strings used to access properties are left to live a bit longer. All the algorithms involved in their manipulation until the time an error is thrown revolve around simple *O(1)* pointer assignments.
 * There is a maximum chain length of 8 accesors.
 * They are implemented completely in Java code, with no additional help from the Duktape engine or any JNI tricks.
 
@@ -53,3 +53,67 @@ The following object diagram shows an example case where three chains are create
 Also, each access preserves the parent chain is losslessly, thanks to the nature of singly linked lists and the fact that every class used to implement property accessors is completely immutable: all their members are final and all their methods are pure.
 
 ![Object diagram showing a chain two properties deep from the global scope](https://i.imgur.com/GgQht0L.png)
+
+## Path construction
+
+`AccessorChain.getFullPath()` is the interface method responsible for building the accessor paths shown in the error messages. For the most part, it involves calling `getFullPath` on the parent chain (if it is not a root node) and joining it with the new access operation. There are special cases for when the parent is a `GlobalScopeChainRoot` or a `ClassChainRoot`.
+
+The following table summarizes the possible join combinations. Each column is a traversing accessor and each row is a type of parent that is handled differently.
+
+|                        |  `PropertyAccessor`<br/>(`propertyName="prop"`) |  `IndexAccessor`<br/>(`index=5`) | `CallAccessor` | `CallNewAccessor` |
+|------------------------|-----------------------------------------|----------------------------|----------------|-------------------|
+| `GlobalScopeChainRoot` | `prop`                                  | `global[5]`                | `global()`       | `new global()`      |
+| `ClassChainRoot`<br/>(`className="Class"`)|`Class:prop`|`Class:[5]`|`Class:()`|`new Class()`|
+| Other chain type<br/>(`getFullPath()="expr"`)|`expr.prop`|`expr[5]`|`expr()`|`new (expr)()`|
+
+Some combinations are pretty strange (e.g. why would you try to invoke the global object as a function?) but they are still possible accesses, even if they are doom to fail.
+
+The parentheses in `CallNewAccessor` path are redundant and can be elided in some cases. Its implementation skips them if the chain is only formed by `PropertyAccessor`, `IndexAccessor` and `GlobalScopeChainRoot`, which is [consistent with the definition of `MemberExpression` in the ES standard](http://stackoverflow.com/a/17587899/1777162).
+
+## Late initialization
+
+`JSObject` instances are created from JNI code only. Since accessor chains receive no help from JNI code, newly created `JSObject` instances has no associated accessor chain. This is fixed with the `JSObject.lateInitAccessorChain()` method.
+
+`JSValue` are also created from JNI code, though they may also be created explicitly for the user (e.g. when passing values for functions). `JSValue` also needs an accessor chain since it's the sole class that actually does any type checking and is the one that throws `JSTypeError`, but differently from `JSObject`, an accessor chain is actually optional for `JSValue` since instances created by the user using APIs like `JSValue.aString()` cannot have an accessor chain.
+
+For every case where the `JSValue` is created in response to an access, there is a `JSValue.lateInitAccessorChain()` that sets the `accessorChain` attribute for the `JSValue`, plus calls to `JSObject.lateInitAccessorChain()`  too if the wrapped value is an object.
+
+Each JSVM method that returns a new `JSValue` created from an object access or any `JSObject` must make sure that it has an initialized accessor chain. For instance:
+
+```
+public JSValue evaluate(String code) {
+    synchronized (this.lock) {
+        return evaluateNative(code)
+                .lateInitAccessorChain(new EvalExpressionChainRoot(code));
+    }
+}
+```
+
+## Issue with canonicalization
+
+`JSObject` has full canonicalization, which means that if the user makes two operations in JSVM in any way that both return the same Duktape JS object, both operations return the same `JSObject`. That is, successive operations that work with the same JS object reuse the created `JSObject`.
+
+This creates an issue with accessor chains, as the accessor chain of a `JSObject` can only refer to the last access it was returned with. For instance, take this passing unit test:
+
+```
+@Test
+public void testCanonicalizationIssue() throws Exception {
+    jsvm.evaluate("var anObject = {};\n" +
+            "var a = anObject;" +
+            "var b = anObject;");
+
+    JSObject a = jsvm.getGlobalScope().get("a").asObject();
+    JSObject b = jsvm.getGlobalScope().get("b").asObject();
+    assertSame(a, b);
+
+    try {
+        a.get("prop").asInt();
+        fail();
+    } catch (JSTypeError error) {
+        assertEquals("In b.prop, number was expected but undefined was found.",
+                error.getMessage());
+    }
+}
+```
+
+If `JSObject`s were not canonicalized, the accessor chain in the error message would read as `a.prop` instead. Unfortunately, it is impossible to have both full canonicalization and correct access chains when accesses to same objects are made.
