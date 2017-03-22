@@ -24,7 +24,7 @@ These get extra helpful when inferring the failing accesses from the stack trace
 It may be helpful to point some aspects of accessor chains:
 
 * They are present in every `JSObject` and they are present in every `JSValue` that has not been created by the user (e.g. with `JSValue.aString()`).
-* They involve only one additional object creation per emission of `JSValue` (getting a `JSObject` without accessor chains needs 2 object creations). No strings are copied; instead the strings used to access properties are left to live a bit longer. All the algorithms involved in their manipulation until the time an error is thrown revolve around simple *O(1)* pointer assignments.
+* They involve only one additional object creation per emission of `JSValue` (getting a `JSObject` without accessor chains needs 3 object creations). No strings are copied; instead the strings used to access properties are left to live a bit longer. All the algorithms involved in their manipulation until the time an error is thrown revolve around simple *O(1)* pointer assignments.
 * There is a maximum chain length of 8 accesors.
 * They are implemented completely in Java code, with no additional help from the Duktape engine or any JNI tricks.
 
