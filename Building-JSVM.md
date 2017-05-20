@@ -42,3 +42,39 @@ In order to build and use JSVM, like any JNI library, three steps must be accomp
 1. Build a JAR library containing the Java part of the library. This file is portable across different operating systems, machine platforms and JVM implementations.
 2. Build a native library containing the C++ part of the library. This part varies heavyly accross operating systems. The file generated may have `.dll` extension (Windows), `.so` (Linux) or `.dylib` (MacOS). These files are not portable since they contain machine code. So, for instance, a `.so` file compiled for a PC running Ubuntu will not work in a Raspberry Pi, even though both use a Linux operating system, because the CPU architectures are incompatible (x86 vs ARM).
 3. Place both parts of the library in such a way they are found and executed by the client application.
+
+### Build the JAR
+
+This is the easiest part. You just need Gradle and the JDK. Run this command:
+
+```
+./gradlew -p jsvm-lib -b jsvm-lib/standalone.build.gradle jar
+```
+
+The generated JAR is stored in `./jsvm-lib/build/libs/jsvm-lib.jar`.
+
+### Build the native library
+
+In order to do this you need a C++ compiler such as gcc or clang. Recent versions of MSVC with C++11 support may work, but have not been tested. You will also need [CMake](https://cmake.org/), which is easy to install in most platforms.
+
+Create a directory to store the library file and any temporary files created in the process and configure a build there:
+
+```
+mkdir jsvm-lib/build/native
+cmake ../../ -DCMAKE_BUILD_TYPE=Release
+```
+
+Look in the output for mentions to `JNI_INCLUDE_DIRS` and `JNI_LIBRARIES`. These should point to the locations inside your distribution of Java. If those lines don't appear, the build may fail. Make sure that you have installed the Java Development Kit (JDK).
+
+```
+-- JNI_INCLUDE_DIRS=/usr/lib/jvm/default/include;/usr/lib/jvm/default/include/linux;/usr/lib/jvm/default/include
+-- JNI_LIBRARIES=/usr/lib/jvm/default/jre/lib/amd64/libjawt.so;/usr/lib/jvm/default/jre/lib/amd64/server/libjvm.so
+```
+
+Finally, tell cmake to build the library:
+
+```
+cmake --build .
+```
+
+The build should finish without errors and a native library file will be generated in that same directory, e.g. `libjsvm.so`.
