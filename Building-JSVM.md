@@ -78,3 +78,13 @@ cmake --build .
 ```
 
 The build should finish without errors and a native library file will be generated in that same directory, e.g. `libjsvm.so`.
+
+### Getting the JVM to find the native library
+
+Unfortunately, much like the format of the native libraries is different across operating systems, the method for getting them found also varies. 
+
+In general, the Java runtime will ask the operating system to find a library with a given name (`jsvm`). Linux looks for them in a number of system directories like `/usr/lib`, but also checks first any directory specified in the `LD_LIBRARY_PATH` environment variable. Windows looks for them in the current working directory, but also searches in any directory specified in the `PATH` environment variable.
+
+You may also need to configure your IDE so that it finds the native library in debug runs of your application. For instance, IntelliJ allows to add native library locations in the *Project structure* settings.
+
+![Screenshot of IntelliJ project structure settings](http://i.imgur.com/iDxqaDS.png)
