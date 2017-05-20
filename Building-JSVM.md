@@ -88,3 +88,17 @@ In general, the Java runtime will ask the operating system to find a library wit
 You may also need to configure your IDE so that it finds the native library in debug runs of your application. For instance, IntelliJ allows to add native library locations in the *Project structure* settings.
 
 ![Screenshot of IntelliJ project structure settings](http://i.imgur.com/iDxqaDS.png)
+
+### Running the test battery in the JVM
+
+In order to run the test battery you need Gradle and the native library. You also need to make sure the native library will be found (e.g. by using an environment variable). Building the JAR is not necessary.
+
+Run the following command from the root of the project
+
+```
+./gradlew -p jsvm-lib -b jsvm-lib/standalone.build.gradle test
+```
+
+### Updates to the library
+
+The JAR and the native library should come from the same version of JSVM. Mixing recent Java code with old C++ code or vice versa may behave in erratic ways or crash.
