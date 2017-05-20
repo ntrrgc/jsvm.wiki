@@ -32,3 +32,13 @@ JSVM tests are provided as Android instrumented tests so that they are run in th
 In order to run them, open Android Studio, right-click `jsvm-lib/src/androidTest/java/me/ntrrgc/jsvm/fastTests` and click *Run*.
 
 The test battery does not use anything Android-specific, so it can be run outside of Android as well even though it is inside `androidTest`.
+
+## Building JSVM for non Android-platforms
+
+Due to the better tooling, it's recommended to develop JSVM in Android Studio, running the tests in an Android device or virtual machine. But JSVM can run outside Android just fine! The difficult part is getting all the pieces needed to build native code in your operating system.
+
+In order to build and use JSVM, like any JNI library, three steps must be accomplished:
+
+1. Build a JAR library containing the Java part of the library. This file is portable across different operating systems, machine platforms and JVM implementations.
+2. Build a native library containing the C++ part of the library. This part varies heavyly accross operating systems. The file generated may have `.dll` extension (Windows), `.so` (Linux) or `.dylib` (MacOS). These files are not portable since they contain machine code. So, for instance, a `.so` file compiled for a PC running Ubuntu will not work in a Raspberry Pi, even though both use a Linux operating system, because the CPU architectures are incompatible (x86 vs ARM).
+3. Place both parts of the library in such a way they are found and executed by the client application.
