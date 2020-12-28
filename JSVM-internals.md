@@ -43,8 +43,6 @@ Prior to any other action inside JNI code, a `JSVMPriv` pointer is obtained by c
 
 `JSVMPriv.jsVM` is only valid for the duration of the current native call.
 
-TODO BUG: Since there may be recursive Java -> JS -> Java calls, jsVM references should be stored as a stack, such that after exiting a nested JSVM function the jsVM reference of the outer JSVM function is restored. Otherwise a JNI error will be produced if jsVM is accessed after the inner call.
-
 # Mapping of objects
 
 JSVM uses numeric handles internally to manage JS objects from Java and vice versa. This approach is necessary, since Duktape does not expose handles of its own or object pointers through its API, but it's also an approach that's safe and relatively easy to understand.
