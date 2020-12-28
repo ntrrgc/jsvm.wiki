@@ -2,7 +2,6 @@ Pending tasks to do:
 * Explain finalization of JSObjects.
 * Explain subtleties of canonicalization and concurrent GC (a native object may have briefly two or more handles assigned, even if only one is actually used).
 * Custom allocator backed by the JVM heap. (Check if still needed)
-* Fix recursive jsVM bug in JSVMPriv (see below).
 * Java -> JS mapping.
 
 # Data types
@@ -37,11 +36,9 @@ All C++ implementation details of a `JSVM` instance are stored together in a str
 
 `JSVMPriv` is constructed when `JSVM` is initialized and lives as long as the `JSVM` instance is not finalized. A pointer to `JSVMPriv` is stored in a private Java field, `JSVM.hPriv`. 
 
-Prior to any other action inside JNI code, a `JSVMPriv` pointer is obtained by calling `JSVM_getPriv(JNIEnv *env, JSVM jsVM)`, where `env` is the JNI execution context and `jsVM` is a JNI reference to a `JSVM` Java object that is being used. This call also has the important effect of initializing the fields `JSVMPriv.env` and `JSVMPriv.jsVM` with the said instances. 
+Prior to running any JS code, a `JSVMCallContext` object must be brought into scope. This allows access to the `JSVMPriv*` given a `JSVM`, while also storing the `JNIEnv*` and `JSVM` in the stack. Functions deeper in the stack (e.g. a C++ callback invoked from running JS code) can get access to these by calling `JSVMCallContext::current()`.
 
-`JSVMPriv.env` is only valid for the duration of the bottommost call on that thread, since successive calls to JSVM may proceed from different threads and JNI uses a different `JNIEnv*` for each Java thread.
-
-`JSVMPriv.jsVM` is only valid for the duration of the current native call.
+It's important to remember that both `JNIEnv*` and all JNI local references (including those to the `JSVM` object) are valid only during the JNI execution context they are obtained and should not be stored any further. In order to keep references for longer, JNI global references must be used.
 
 # Mapping of objects
 
